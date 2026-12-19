@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'env.ps1')
 
 minikube start -p p5 --driver=docker --cpus=$Cpus --memory=$Memory --disk-size=25g `
-    --kubernetes-version=v1.34.0 --addons=registry --addons=metrics-server
+    --kubernetes-version=v1.34.0 --container-runtime=docker --addons=registry --addons=metrics-server
 if ($LASTEXITCODE) { throw 'minikube start failed' }
 minikube status -p p5
 kubectl get nodes -o wide
