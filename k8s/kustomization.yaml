@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: p5-llm
+resources:
+  - 00-namespace.yaml
+  - 01-configmap.yaml
+  - chromadb.yaml
+  - mlflow.yaml
+  - model-serving.yaml
+  - streamlit.yaml
+  - monitoring.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+  labels: {project: p5}
+configMapGenerator:
+  - name: p5-grafana-datasources
+    files: [grafana/prometheus.yml]
+  - name: p5-grafana-providers
+    files: [grafana/dashboards.yml]
+  - name: p5-grafana-dashboards
+    files: [grafana/p5-llm.json]

@@ -1,0 +1,21 @@
+# Host / development environment (Python 3.10, CPU only)
+# torch CPU wheel:  pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+transformers==4.46.3
+peft==0.13.2
+accelerate==1.1.1
+sentence-transformers==3.3.1
+chromadb==0.5.23
+onnxruntime==1.19.2          # newer builds fail to load their DLL on this Windows 10 machine
+mlflow==2.22.2
+streamlit==1.40.2
+pypdf==5.1.0
+prometheus-client==0.21.1
+psutil
+pyyaml
+pytest
+requests
+# report tools
+python-docx
+pillow
+websocket-client
+pywin32

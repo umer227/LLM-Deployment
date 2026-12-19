@@ -1,0 +1,2 @@
+docker compose build --progress plain 2>&1 | Select-String -Pattern '^#\d+ (\[|naming|DONE|CACHED)|Built|exporting' | Select-Object -Last 34 | ForEach-Object { $_.Line }
+docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}" --filter "reference=p5-*"

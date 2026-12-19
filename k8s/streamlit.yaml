@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: p5-streamlit
+  namespace: p5-llm
+  labels: {app: p5-streamlit, project: p5}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: p5-streamlit}}
+  template:
+    metadata:
+      labels: {app: p5-streamlit, project: p5}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      initContainers:
+        - name: ingest                       # PDF -> chunks -> MiniLM embeddings -> ChromaDB (skips if indexed)
+          image: localhost:5000/p5-streamlit:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "app/ingest.py"]
+          envFrom: [{configMapRef: {name: p5-config}}]
+          resources:
+            limits: {cpu: "1", memory: 1Gi}
+      containers:
+        - name: streamlit
+          image: localhost:5000/p5-streamlit:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {containerPort: 8501, name: http}
+            - {containerPort: 8000, name: metrics}
+          envFrom: [{configMapRef: {name: p5-config}}]
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe:
+            httpGet: {path: /_stcore/health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /_stcore/health, port: http}
+            initialDelaySeconds: 40
+            periodSeconds: 30
+---
+# exposed to the browser: NodePort 30851 (minikube service p5-streamlit -n p5-llm --url -p p5)
+apiVersion: v1
+kind: Service
+metadata:
+  name: p5-streamlit
+  namespace: p5-llm
+  labels: {app: p5-streamlit, project: p5}
+spec:
+  type: NodePort
+  selector: {app: p5-streamlit}
+  ports:
+    - {name: http, port: 8501, targetPort: http, nodePort: 30851}
+    - {name: metrics, port: 8000, targetPort: metrics}

@@ -1,0 +1,2 @@
+[Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:MLFLOW_TRACKING_URI = "http://127.0.0.1:5050"; $env:PYTHONWARNINGS = "ignore"; $env:PYTHONIOENCODING = "utf-8"; $env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe mlflow\evaluate_rag.py --answers --serving-url http://127.0.0.1:5001 2>$null

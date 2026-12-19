@@ -1,0 +1,44 @@
+# secrets / credentials
+.env
+*.env
+!.env.example
+**/secrets.local.*
+kubeconfig
+**/.kube/
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# caches, model weights, large files (all live on D: outside git)
+.cache/
+.chroma/
+*.safetensors
+*.bin
+*.gguf
+*.pt
+*.pth
+mlruns/
+mlartifacts/
+mlflow-data/
+outputs/
+data/lora_adapter/
+*.vhdx
+
+# report build cache
+docs/report/_img/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# local working copies
+docs/screenshots/raw_*
+docs/report_content_p3_reference.py

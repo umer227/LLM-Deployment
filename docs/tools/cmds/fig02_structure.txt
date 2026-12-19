@@ -1,0 +1,3 @@
+git remote -v
+Get-ChildItem -Directory | Where-Object Name -notmatch '^\.|mlflow-data|outputs' | Format-Wide Name -Column 6
+Get-ChildItem app, mlflow, docker, jenkins, k8s, monitoring, tests, data -Recurse -File | Where-Object FullName -notmatch '__pycache__' | Group-Object { $_.DirectoryName.Replace((Get-Location).Path + '\', '') } | ForEach-Object { '{0,-38} {1}' -f ($_.Name + '\'), ($_.Group.Name -join ', ') }

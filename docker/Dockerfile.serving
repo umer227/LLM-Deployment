@@ -1,0 +1,33 @@
+# MLflow Model Serving of models:/p5-qwen-realestate@production
+# Qwen2.5-1.5B-Instruct GGUF (Q4_K_M) + LoRA adapter (GGUF) on llama.cpp, CPU only.
+# The base weights are mounted at /models (BASE_GGUF_PATH); the image holds only code + libraries.
+
+# --- build stage: compile llama-cpp-python for AVX2 CPUs (the prebuilt wheels crash on this i7-7700HQ)
+FROM python:3.12-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake \
+ && rm -rf /var/lib/apt/lists/*
+ENV CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_AVX512=OFF -DLLAMA_CURL=OFF" \
+    CMAKE_BUILD_PARALLEL_LEVEL=4
+RUN pip wheel --no-cache-dir --no-deps -w /wheels llama-cpp-python==0.3.38
+
+# --- runtime stage
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    MLFLOW_TRACKING_URI=http://p5-mlflow:5000 MODEL_URI=models:/p5-qwen-realestate@production \
+    BASE_GGUF_PATH=/models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_k_m.gguf \
+    MODEL_THREADS=4 PORT=5001
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /srv
+COPY --from=build /wheels /wheels
+COPY mlflow/requirements-serving.txt /tmp/requirements-serving.txt
+RUN pip install /wheels/*.whl -r /tmp/requirements-serving.txt && rm -rf /wheels
+COPY mlflow/serve.py mlflow/serve.py
+COPY mlflow/p5_model mlflow/p5_model
+RUN useradd -m -u 1000 serve && chown -R serve /srv
+USER serve
+
+EXPOSE 5001
+HEALTHCHECK --interval=30s --timeout=10s --start-period=300s \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/ping')"
+CMD ["python", "mlflow/serve.py"]

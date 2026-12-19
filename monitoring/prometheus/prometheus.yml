@@ -1,0 +1,16 @@
+# Prometheus for Project 5 (Docker Compose). Targets are the p5-* containers on network p5-net.
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+rule_files: ["/etc/prometheus/alerts.yml"]
+
+scrape_configs:
+  - job_name: p5-model-serving          # MLflow scoring server: requests, latency, errors, tokens, model loaded
+    static_configs: [{targets: ["p5-model-serving:5001"]}]
+  - job_name: p5-streamlit              # app: answered/refused/errors, latency, health probes of dependencies
+    static_configs: [{targets: ["p5-streamlit:8000"]}]
+  - job_name: p5-mlflow                 # MLflow tracking server (--expose-prometheus)
+    static_configs: [{targets: ["p5-mlflow:5000"]}]
+  - job_name: prometheus
+    static_configs: [{targets: ["localhost:9090"]}]

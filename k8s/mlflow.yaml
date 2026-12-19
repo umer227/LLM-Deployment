@@ -1,0 +1,48 @@
+# MLflow tracking server + model registry. Its data (SQLite DB + artifacts, incl. the registered
+# p5-qwen-realestate model) lives on the node at /data/p5-mlflow (copied there by scripts/k8s-seed.ps1
+# from the Docker Compose MLflow volume, so experiments and the registry are the same in both setups).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: p5-mlflow
+  namespace: p5-llm
+  labels: {app: p5-mlflow, project: p5}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: p5-mlflow}}
+  template:
+    metadata:
+      labels: {app: p5-mlflow, project: p5}
+    spec:
+      containers:
+        - name: mlflow
+          image: localhost:5000/p5-mlflow:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 5000, name: http}]
+          volumeMounts: [{name: data, mountPath: /mlflow}]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 40
+            periodSeconds: 30
+      volumes:
+        - name: data
+          hostPath: {path: /data/p5-mlflow, type: DirectoryOrCreate}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: p5-mlflow
+  namespace: p5-llm
+  labels: {app: p5-mlflow, project: p5}
+spec:
+  type: NodePort
+  selector: {app: p5-mlflow}
+  ports: [{name: http, port: 5000, targetPort: http, nodePort: 30500}]

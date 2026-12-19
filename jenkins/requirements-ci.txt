@@ -1,0 +1,8 @@
+# what the "Tests" stage needs (unit tests do not load the LLM)
+pytest==8.3.4
+pypdf==5.1.0
+pandas==2.2.3
+mlflow-skinny==2.22.2
+requests==2.32.3
+pyyaml==6.0.2
+prometheus-client==0.21.1

@@ -1,0 +1,23 @@
+groups:
+  - name: p5-llm
+    rules:
+      - alert: P5TargetDown
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.job }} is down"}
+      - alert: P5ModelNotLoaded
+        expr: p5_serving_model_loaded == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Qwen model is not loaded in the serving container"}
+      - alert: P5ServingErrors
+        expr: sum(rate(p5_serving_requests_total{status=~"5.."}[5m])) > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Model serving returns 5xx errors"}
+      - alert: P5DependencyDown
+        expr: p5_app_dependency_up == 0
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Streamlit cannot reach {{ $labels.dependency }}"}

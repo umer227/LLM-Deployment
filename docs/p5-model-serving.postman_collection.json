@@ -1,0 +1,57 @@
+{
+  "info": {
+    "name": "P5 LLM Deployment - MLflow Model Serving",
+    "description": "Requests for the MLflow-served Qwen2.5-1.5B-Instruct + LoRA model (registered as models:/p5-qwen-realestate@production). Set {{serving_url}} to http://127.0.0.1:5001 for Docker Compose or the Minikube NodePort URL (minikube service p5-model-serving -n p5-llm --url -p p5).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "serving_url", "value": "http://127.0.0.1:5001" },
+    { "key": "streamlit_metrics_url", "value": "http://127.0.0.1:8000" }
+  ],
+  "item": [
+    {
+      "name": "Ping (MLflow scoring server)",
+      "request": { "method": "GET", "url": "{{serving_url}}/ping" }
+    },
+    {
+      "name": "Health (always 200, shows model_loaded)",
+      "request": { "method": "GET", "url": "{{serving_url}}/health" }
+    },
+    {
+      "name": "Version",
+      "request": { "method": "GET", "url": "{{serving_url}}/version" }
+    },
+    {
+      "name": "Invocations - answerable question with context",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{serving_url}}/invocations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"dataframe_records\": [\n    {\n      \"question\": \"What is the punishment for illegal possession of immovable property?\",\n      \"context\": \"[Section 4 (Illegal possession), page 3]\\n4. Illegal possession.- An accused who dispossesses an owner or a lawful occupier of an immovable property ... shall be punished with imprisonment for a term which shall not be less than five years but which may extend to ten years and with fine ...\",\n      \"max_new_tokens\": 96\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Invocations - empty context (refusal, no generation)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{serving_url}}/invocations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"dataframe_records\": [\n    { \"question\": \"What is the capital of France?\", \"context\": \"\", \"max_new_tokens\": 64 }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Prometheus metrics (model serving)",
+      "request": { "method": "GET", "url": "{{serving_url}}/metrics" }
+    },
+    {
+      "name": "Prometheus metrics (Streamlit app)",
+      "request": { "method": "GET", "url": "{{streamlit_metrics_url}}/metrics" }
+    }
+  ]
+}

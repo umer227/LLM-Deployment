@@ -1,0 +1,20 @@
+{"question": "What is the minimum prison term for illegal possession?", "expected_section": "4", "expected_page": 3, "keywords": ["five years"], "answerable": true}
+{"question": "Can a complaint be filed with the Tribunal by the property owner?", "expected_section": "7", "expected_page": 4, "keywords": ["lawful owner", "tribunal"], "answerable": true}
+{"question": "Which officer records statements of persons appearing before the Committee?", "expected_section": "8", "expected_page": 5, "keywords": ["officer-in-charge", "police station"], "answerable": true}
+{"question": "What preventive order can the Tribunal pass, such as sealing the property?", "expected_section": "9", "expected_page": 5, "keywords": ["sealing", "surety"], "answerable": true}
+{"question": "Which judges are designated as Judge of the Punjab Property Tribunal?", "expected_section": "11", "expected_page": 6, "keywords": ["additional sessions judge"], "answerable": true}
+{"question": "How quickly must the Lahore High Court decide an appeal?", "expected_section": "19", "expected_page": 9, "keywords": ["thirty days"], "answerable": true}
+{"question": "Is a gift of the disputed property valid after the complaint?", "expected_section": "20", "expected_page": 9, "keywords": ["null and void"], "answerable": true}
+{"question": "Who is protected from legal proceedings for acts done in good faith?", "expected_section": "24", "expected_page": 9, "keywords": ["good faith", "committee"], "answerable": true}
+{"question": "What happens to actions taken under the repealed Ordinance?", "expected_section": "27", "expected_page": 10, "keywords": ["deemed"], "answerable": true}
+{"question": "Under which chapter of the Code of Criminal Procedure are offences under sections 4 and 5 tried?", "expected_section": "16", "expected_page": 7, "keywords": ["xxii-a"], "answerable": true}
+{"question": "How is the compensation amount recovered?", "expected_section": "16", "expected_page": 8, "keywords": ["arrears of land revenue"], "answerable": true}
+{"question": "Is machinery embedded in the earth immovable property?", "expected_section": "2", "expected_page": 2, "keywords": ["machinery"], "answerable": true}
+{"question": "What can the Government do if a difficulty arises in applying the Act?", "expected_section": "26", "expected_page": 10, "keywords": ["order"], "answerable": true}
+{"question": "Who is the convener of the Committee in each district?", "expected_section": "8", "expected_page": 4, "keywords": ["deputy commissioner"], "answerable": true}
+{"question": "What is the fine for attempting an offence under the Act?", "expected_section": "5", "expected_page": 3, "keywords": ["one million"], "answerable": true}
+{"question": "What is the speed of light?", "answerable": false}
+{"question": "Recommend a good restaurant in Lahore.", "answerable": false}
+{"question": "How do I apply for a passport?", "answerable": false}
+{"question": "What are the symptoms of diabetes?", "answerable": false}
+{"question": "Who is the current Prime Minister of the United Kingdom?", "answerable": false}

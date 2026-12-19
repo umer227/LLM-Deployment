@@ -1,0 +1,7 @@
+streamlit==1.40.2
+sentence-transformers==3.3.1
+transformers==4.46.3
+chromadb-client==0.5.23
+pypdf==5.1.0
+prometheus-client==0.21.1
+requests

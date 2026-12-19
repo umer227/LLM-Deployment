@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: p5-config
+  namespace: p5-llm
+  labels: {project: p5}
+data:
+  CHROMA_HOST: p5-chromadb
+  CHROMA_PORT: "8000"
+  CHROMA_COLLECTION: p5_realestate
+  MODEL_SERVING_URL: http://p5-model-serving:5001
+  MLFLOW_URL: http://p5-mlflow:5000
+  MLFLOW_TRACKING_URI: http://p5-mlflow:5000
+  MODEL_URI: models:/p5-qwen-realestate@production
+  BASE_GGUF_PATH: /models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_k_m.gguf
+  TOP_K: "3"
+  MIN_SCORE: "0.30"
+  MAX_NEW_TOKENS: "96"
+  MODEL_THREADS: "4"
+  MLFLOW_SCORING_SERVER_REQUEST_TIMEOUT: "180"

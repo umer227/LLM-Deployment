@@ -1,0 +1,2 @@
+docker compose up -d 2>&1 | ForEach-Object { "$_" }
+docker compose ps --format "table {{.Name}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"

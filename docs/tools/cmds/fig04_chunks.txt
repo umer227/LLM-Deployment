@@ -1,0 +1,2 @@
+$out = .\.venv\Scripts\python.exe -W ignore app\rag\pdf_loader.py data\realestate.pdf
+$out[0..22]; '   ... (rows omitted) ...'; $out[-8..-1]

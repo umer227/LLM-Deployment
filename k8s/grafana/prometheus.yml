@@ -1,0 +1,9 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: p5-prometheus
+    type: prometheus
+    access: proxy
+    url: http://p5-prometheus:9090     # same service name in Docker Compose and Kubernetes
+    isDefault: true
+    editable: false

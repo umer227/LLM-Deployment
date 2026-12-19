@@ -1,0 +1,55 @@
+# MLflow Model Serving of models:/p5-qwen-realestate@production (Qwen2.5-1.5B-Instruct GGUF Q4_K_M + LoRA, llama.cpp).
+# The 1.1 GB base weights are read from the node (/data/p5-models, copied once by scripts/k8s-seed.ps1),
+# not baked into the image. Recreate strategy: two model copies would not fit into memory.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: p5-model-serving
+  namespace: p5-llm
+  labels: {app: p5-model-serving, project: p5}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: p5-model-serving}}
+  template:
+    metadata:
+      labels: {app: p5-model-serving, project: p5}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5001"
+    spec:
+      containers:
+        - name: model-serving
+          image: localhost:5000/p5-model-serving:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 5001, name: http}]
+          envFrom: [{configMapRef: {name: p5-config}}]
+          volumeMounts: [{name: models, mountPath: /models, readOnly: true}]
+          resources:
+            requests: {cpu: "1", memory: 1536Mi}
+            limits: {cpu: "4", memory: 2560Mi}
+          startupProbe:                     # model download from MLflow + load takes a few minutes
+            httpGet: {path: /ping, port: http}
+            periodSeconds: 10
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: {path: /ping, port: http}
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 10
+      volumes:
+        - name: models
+          hostPath: {path: /data/p5-models, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: p5-model-serving
+  namespace: p5-llm
+  labels: {app: p5-model-serving, project: p5}
+spec:
+  type: NodePort
+  selector: {app: p5-model-serving}
+  ports: [{name: http, port: 5001, targetPort: http, nodePort: 30501}]

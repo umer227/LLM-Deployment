@@ -1,0 +1,124 @@
+# Project 5 – LLM RAG stack. All names use the prefix "p5-", ports only on 127.0.0.1.
+#   docker compose up -d --build
+#   Streamlit http://127.0.0.1:8501 · MLflow http://127.0.0.1:5050 · Model serving http://127.0.0.1:5001
+#   ChromaDB http://127.0.0.1:8001 · Prometheus http://127.0.0.1:9095 · Grafana http://127.0.0.1:3005
+name: p5-llm
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "2"}
+
+services:
+  p5-chromadb:
+    image: chromadb/chroma:0.5.23
+    container_name: p5-chromadb
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+    volumes: ["p5-chroma-data:/chroma/chroma"]
+    ports: ["127.0.0.1:8001:8000"]
+    mem_limit: 512m
+    cpus: 0.5
+    restart: unless-stopped
+    logging: *logging
+    networks: [p5-net]
+
+  p5-mlflow:
+    image: p5-mlflow:latest
+    build: {context: ., dockerfile: docker/Dockerfile.mlflow}
+    container_name: p5-mlflow
+    volumes: ["./mlflow-data:/mlflow"]          # same folder as the host MLflow server used for training
+    ports: ["127.0.0.1:5050:5000"]
+    mem_limit: 768m
+    cpus: 1.0
+    restart: unless-stopped
+    logging: *logging
+    networks: [p5-net]
+
+  p5-model-serving:
+    image: p5-model-serving:latest
+    build: {context: ., dockerfile: docker/Dockerfile.serving}
+    container_name: p5-model-serving
+    environment:
+      MLFLOW_TRACKING_URI: http://p5-mlflow:5000
+      MODEL_URI: models:/p5-qwen-realestate@production
+      BASE_GGUF_PATH: /models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_k_m.gguf
+      MODEL_THREADS: "4"
+      MLFLOW_SCORING_SERVER_REQUEST_TIMEOUT: "180"   # default 60 s; a CPU answer takes 10-30 s, queued ones longer
+    volumes:
+      - "${P5_MODELS_DIR:-./.cache/models}:/models:ro"     # Qwen GGUF weights from D:, never inside the image
+    ports: ["127.0.0.1:5001:5001"]
+    depends_on:
+      p5-mlflow: {condition: service_healthy}
+    mem_limit: 2560m
+    cpus: 4.0
+    restart: unless-stopped
+    logging: *logging
+    networks: [p5-net]
+
+  p5-streamlit:
+    image: p5-streamlit:latest
+    build: {context: ., dockerfile: docker/Dockerfile.streamlit}
+    container_name: p5-streamlit
+    environment:
+      CHROMA_HOST: p5-chromadb
+      CHROMA_PORT: "8000"
+      MODEL_SERVING_URL: http://p5-model-serving:5001
+      MLFLOW_URL: http://p5-mlflow:5000
+      TOP_K: "3"
+      MIN_SCORE: "0.30"
+      MAX_NEW_TOKENS: "96"
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on: [p5-chromadb, p5-model-serving]
+    mem_limit: 1g
+    cpus: 1.0
+    restart: unless-stopped
+    logging: *logging
+    networks: [p5-net]
+
+  p5-prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: p5-prometheus
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - p5-prometheus-data:/prometheus
+    ports: ["127.0.0.1:9095:9090"]
+    mem_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped
+    logging: *logging
+    networks: [p5-net]
+
+  p5-grafana:
+    image: grafana/grafana:11.3.1
+    container_name: p5-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"          # local demo: dashboards visible without login
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_DEFAULT_THEME: light
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/p5-llm.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - p5-grafana-data:/var/lib/grafana-data
+    ports: ["127.0.0.1:3005:3000"]
+    depends_on: [p5-prometheus]
+    mem_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped
+    logging: *logging
+    networks: [p5-net]
+
+volumes:
+  p5-chroma-data: {name: p5-chroma-data}
+  p5-prometheus-data: {name: p5-prometheus-data}
+  p5-grafana-data: {name: p5-grafana-data}
+
+networks:
+  p5-net: {name: p5-net}

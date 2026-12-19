@@ -1,0 +1,125 @@
+// Project 5 – Containerization of LLM: declarative CI/CD pipeline
+//
+//   Checkout  : code from GitHub (https://github.com/umer227/LLM-Deployment)
+//   Build     : 3 Docker images (streamlit, mlflow, model-serving) in the Minikube Docker daemon
+//   Tests     : pytest (RAG chunking/citations/refusal, API payloads, compose + K8s manifests)
+//   Push      : images to the LOCAL registry of the p5 cluster (minikube "registry" addon, localhost:5000)
+//   Deploy    : kubectl apply -k k8s + new image tags, wait for rollouts
+//   Smoke test: Streamlit health + one real question through MLflow model serving
+//
+// Jenkins runs in Docker (p5-jenkins) on the Minikube network "p5" (scripts/jenkins.ps1). It reaches the
+// cluster's Docker daemon over TLS and the API server with a kubeconfig; both are mounted read-only
+// from D:\p5-data\jenkins (outside the repository).
+
+pipeline {
+    agent any
+    options {
+        timeout(time: 90, unit: 'MINUTES')
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        timestamps()
+    }
+    parameters {
+        booleanParam(name: 'DEPLOY_MODEL_SERVING', defaultValue: true,
+                     description: 'Roll out the Qwen model-serving pod (needs ~3.5 GB RAM in the cluster)')
+    }
+    environment {
+        KUBECONFIG        = '/var/jenkins_home/.kube/config'
+        DOCKER_HOST       = "tcp://${env.P5_NODE_IP}:2376"
+        DOCKER_TLS_VERIFY = '1'
+        DOCKER_CERT_PATH  = '/var/jenkins_home/.docker-p5'
+        REGISTRY          = 'localhost:5000'
+        TAG               = "${env.BUILD_NUMBER}"
+        NS                = 'p5-llm'
+        PY                = '/opt/venv/bin/python'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                sh 'git log -1 --format="commit %h  %an  %s" && ls'
+            }
+        }
+
+        stage('Build images') {
+            steps {
+                sh '''
+                    docker version --format "Minikube Docker daemon {{.Server.Version}}"
+                    docker build -f docker/Dockerfile.streamlit -t $REGISTRY/p5-streamlit:$TAG -t $REGISTRY/p5-streamlit:latest .
+                    docker build -f docker/Dockerfile.mlflow    -t $REGISTRY/p5-mlflow:$TAG    -t $REGISTRY/p5-mlflow:latest .
+                    docker build -f docker/Dockerfile.serving   -t $REGISTRY/p5-model-serving:$TAG -t $REGISTRY/p5-model-serving:latest .
+                    docker images --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | grep "p5-" | grep ":$TAG "
+                '''
+            }
+        }
+
+        stage('Tests') {
+            steps {
+                sh '$PY -m pytest -v tests --junitxml=reports/pytest.xml'
+            }
+            post { always { junit 'reports/pytest.xml' } }
+        }
+
+        stage('Push to local registry') {
+            steps {
+                sh '''
+                    for img in p5-streamlit p5-mlflow p5-model-serving; do
+                        docker push $REGISTRY/$img:$TAG
+                        docker push $REGISTRY/$img:latest
+                    done
+                    curl -s http://$P5_NODE_IP:5000/v2/_catalog || true
+                    echo
+                '''
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                sh '''
+                    kubectl apply -k k8s
+                    kubectl -n $NS set image deployment/p5-streamlit streamlit=$REGISTRY/p5-streamlit:$TAG
+                    kubectl -n $NS set image deployment/p5-mlflow mlflow=$REGISTRY/p5-mlflow:$TAG
+                    kubectl -n $NS rollout status deployment/p5-chromadb --timeout=300s
+                    kubectl -n $NS rollout status deployment/p5-mlflow --timeout=300s
+                    kubectl -n $NS rollout status deployment/p5-streamlit --timeout=600s
+                '''
+                script {
+                    if (params.DEPLOY_MODEL_SERVING) {
+                        sh '''
+                            kubectl -n $NS scale deployment/p5-model-serving --replicas=1
+                            kubectl -n $NS set image deployment/p5-model-serving model-serving=$REGISTRY/p5-model-serving:$TAG
+                            kubectl -n $NS rollout status deployment/p5-model-serving --timeout=1200s
+                        '''
+                    }
+                }
+                sh 'kubectl -n $NS get deployments,pods,services -o wide'
+            }
+        }
+
+        stage('Smoke test') {
+            steps {
+                sh '''
+                    curl -sf http://$P5_NODE_IP:30851/_stcore/health && echo "  <- Streamlit healthy"
+                    curl -sf http://$P5_NODE_IP:30500/health && echo "  <- MLflow healthy"
+                '''
+                script {
+                    if (params.DEPLOY_MODEL_SERVING) {
+                        sh '''
+                            curl -sf http://$P5_NODE_IP:30501/ping && echo "  <- model serving ready"
+                            curl -s -X POST http://$P5_NODE_IP:30501/invocations -H "Content-Type: application/json" \
+                              -d '{"dataframe_records":[{"question":"Where does the Act extend?","context":"[Section 1 - Short title, extent and commencement, page 2]\\n(2) It extends to whole of the Punjab.","max_new_tokens":40}]}' \
+                              | tee smoke.json
+                            grep -qi punjab smoke.json
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success { echo "Deployed build ${env.BUILD_NUMBER} to Minikube profile p5 (namespace p5-llm)." }
+        failure { sh 'kubectl -n $NS get pods -o wide || true' }
+    }
+}

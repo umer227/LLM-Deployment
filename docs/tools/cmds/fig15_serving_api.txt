@@ -1,0 +1,6 @@
+Invoke-RestMethod http://127.0.0.1:5001/health | ConvertTo-Json -Compress
+$body = @{ dataframe_records = @(@{ question = "What is the punishment for illegal possession of immovable property?"; context = "[Section 4 (Illegal possession), page 3] 4. Illegal possession.- An accused who dispossesses an owner or lawful occupier of an immovable property without lawful authority shall be punished with imprisonment which shall not be less than five years but which may extend to ten years and with fine."; max_new_tokens = 96 }) } | ConvertTo-Json -Depth 4
+(Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5001/invocations -ContentType 'application/json' -Body $body).predictions | Format-List
+$body2 = @{ dataframe_records = @(@{ question = "What is the capital of France?"; context = "" }) } | ConvertTo-Json -Depth 4
+(Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5001/invocations -ContentType 'application/json' -Body $body2).predictions | Format-List
+(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:5001/metrics).Content -split "`n" | Select-String '^p5_serving_(requests_total|model_loaded|model_load_seconds|generated_tokens_total)'
