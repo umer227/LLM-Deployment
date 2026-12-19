@@ -100,17 +100,17 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"          # local demo: dashboards visible without login
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_USERS_DEFAULT_THEME: light
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/p5-llm.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/p5-llm.json
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - p5-grafana-data:/var/lib/grafana-data
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - p5-grafana-data:/var/lib/grafana            # Grafana SQLite DB on a named volume
     ports: ["127.0.0.1:3005:3000"]
     depends_on: [p5-prometheus]
-    mem_limit: 256m
-    cpus: 0.5
+    mem_limit: 384m
+    cpus: 1.0                                  # 0.5 CPU made every Grafana API call take 10-30 s
     restart: unless-stopped
     logging: *logging
     networks: [p5-net]

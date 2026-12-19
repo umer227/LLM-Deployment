@@ -79,14 +79,14 @@ spec:
             - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
             - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
             - {name: GF_USERS_DEFAULT_THEME, value: light}
-            - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana/dashboards/p5-llm.json}
+            - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /etc/grafana/dashboards/p5-llm.json}
           volumeMounts:
             - {name: datasources, mountPath: /etc/grafana/provisioning/datasources}
             - {name: providers, mountPath: /etc/grafana/provisioning/dashboards}
-            - {name: dashboards, mountPath: /var/lib/grafana/dashboards}
+            - {name: dashboards, mountPath: /etc/grafana/dashboards}
           resources:
             requests: {cpu: 50m, memory: 96Mi}
-            limits: {cpu: 500m, memory: 256Mi}
+            limits: {cpu: "1", memory: 384Mi}
           readinessProbe:
             httpGet: {path: /api/health, port: http}
       volumes:
