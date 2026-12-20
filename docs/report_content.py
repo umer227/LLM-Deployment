@@ -351,7 +351,29 @@ SECTIONS = [
                     ("web_jenkins_stage_view.png", "Jenkins stage view of the real pipeline run"),
                     ("web_jenkins_console.png", "Console output: deployment, rollout and smoke test"),
                 ],
-                "explanation": "JENKINS_EXPLANATION",
+                "explanation": (
+                    "The pipeline is declarative and runs 'Pipeline script from SCM', so every build checks out "
+                    "main from GitHub. Build images: docker build runs against the Docker daemon inside the "
+                    "Minikube node (DOCKER_HOST over TLS), and the three images are tagged with the build number. "
+                    "Tests: the pytest suite (RAG chunking, refusal logic, pyfunc model, deployment files) runs "
+                    "in Jenkins and the JUnit report is published (36 tests, the Test Result Trend in the figure). "
+                    "Push: the images go to the local registry of the cluster (localhost:5000, Minikube registry "
+                    "addon), not to Docker Hub. Deploy: kubectl apply -k k8s, kubectl set image to the new tag and "
+                    "rollout status for every Deployment; model serving is scaled up only after ChromaDB, MLflow "
+                    "and Streamlit are ready. Smoke test: health checks of Streamlit and MLflow and a real "
+                    "/invocations request whose answer must mention Punjab ('It extends to whole of the Punjab. "
+                    "[Section 1, page 2]', 17 tokens). Problems faced: build #1 built, tested and pushed "
+                    "successfully but the deploy timed out, because chromadb/chroma had to be pulled from Docker "
+                    "Hub (9 min) and the MLflow pod was killed by its liveness probe while it was still starting "
+                    "on the overloaded laptop. Fixes: startup probes (no liveness kill during start-up), longer "
+                    "probe timeouts, longer rollout timeouts and a step that pre-pulls the third-party images. "
+                    "Build #2 failed because that pre-pull called Docker Hub even for images that were already "
+                    "present and Docker Hub timed out; it now pulls only missing images. Build #3 passed all "
+                    "stages (23 min, the deployment stage alone 17 min because all pods start on a laptop with "
+                    "about 0.5 GB of free RAM). During build #3 I scaled Grafana and model serving to 0 by hand "
+                    "to let the core pods start; this staggered start is now part of the manifests and the "
+                    "pipeline (model serving starts at 0 replicas and the pipeline scales it up)."
+                ),
             },
         ],
     },
@@ -393,15 +415,43 @@ SECTIONS = [
             },
             {
                 "title": "Step 6.3: Deployments, Services, ConfigMaps and Secrets",
-                "commands": ["kubectl -n p5-llm get deployments,pods,services,configmaps,secrets -o wide"],
+                "commands": ["kubectl -n p5-llm get deployments,pods,services -o wide", "kubectl -n p5-llm get configmaps,secrets"],
                 "figures": [("fig25_k8s_get.png", "Deployments and Services for Streamlit, MLflow, model serving, ChromaDB, Prometheus and Grafana")],
-                "explanation": "K8S_EXPLANATION",
+                "explanation": (
+                    "k8s/ contains one file per component with a Deployment and a Service: chromadb.yaml (with a "
+                    "PersistentVolumeClaim for the index), mlflow.yaml (tracking server and registry on the seeded "
+                    "store), model-serving.yaml (MLflow serving of models:/p5-qwen-realestate@production), "
+                    "streamlit.yaml (an init container indexes the PDF into ChromaDB before the app starts) and "
+                    "monitoring.yaml (Prometheus and Grafana), plus 01-configmap.yaml, the Grafana and Prometheus "
+                    "ConfigMaps and the Secret created at deploy time; kustomization.yaml ties them together. "
+                    "Streamlit, MLflow, model serving, Prometheus and Grafana are NodePort services (30851, "
+                    "30500, 30501, 30909, 30300); ChromaDB is internal (ClusterIP). Every container has requests "
+                    "and limits, readiness and liveness probes and a startup probe. The figure shows all six "
+                    "Deployments 1/1 with the images from the local registry (localhost:5000/p5-streamlit:3, the "
+                    "tag of Jenkins build #3). Problem faced: on the overloaded laptop the node briefly became "
+                    "NotReady and probes with the default 1 s timeout restarted healthy pods; probe timeouts were "
+                    "raised to 10 s (restarts are visible in the RESTARTS column)."
+                ),
             },
             {
                 "title": "Step 6.4: Streamlit on Kubernetes in the browser",
-                "commands": ["minikube service p5-streamlit -n p5-llm -p p5 --url"],
+                "commands": [
+                    "minikube -p p5 ip",
+                    "docker run -d --rm --name p5-k8s-proxy --network p5 -p 127.0.0.1:18501:18501 -v \"D:/Mlops project 5/docs/tools:/t:ro\" python:3.12-slim python /t/tcp_proxy.py 18501 192.168.58.2 30851",
+                    "Start-Process http://127.0.0.1:18501",
+                ],
                 "figures": [("web_k8s_streamlit.png", "Streamlit served from the Kubernetes cluster answers with citations")],
-                "explanation": "K8S_BROWSER_EXPLANATION",
+                "explanation": (
+                    "The Streamlit NodePort service (30851) of the cluster is opened in the browser. On this "
+                    "Windows laptop with the Docker driver the node IP (192.168.58.2) is not reachable from the "
+                    "host, and both 'minikube service --url' and 'kubectl port-forward' dropped Streamlit's "
+                    "websocket under load, so a small TCP forwarder container on the Minikube network "
+                    "(docs/tools/tcp_proxy.py) forwards 127.0.0.1:18501 to the NodePort. The answer comes from "
+                    "the pods in the cluster: ChromaDB with the 41 indexed chunks, the MLflow-served Qwen + LoRA "
+                    "model ('The Lahore High Court hears appeals against Tribunal decisions. [Section 19, page 9]', "
+                    "20 tokens in 5.8 s). The 104 s retrieval time is the one-time loading of the embedding model "
+                    "in the new pod; later questions take well under a second for retrieval."
+                ),
             },
         ],
     },
@@ -448,7 +498,25 @@ SECTIONS = [
         "steps": [
             {
                 "title": "Summary and lessons learned",
-                "explanation": "CONCLUSION",
+                "explanation": (
+                    "The project implements every box of the assignment diagram. A real LoRA fine-tune of "
+                    "Qwen2.5-1.5B-Instruct ran on the CPU (validation loss 0.7125 to 0.5235) and was tracked in "
+                    "MLflow; the model with its adapter was registered in the MLflow Model Registry (version 2, "
+                    "alias production) and served with MLflow model serving on llama.cpp (4-bit GGUF, about "
+                    "1.3 GB of RAM). The Streamlit GUI retrieves passages from ChromaDB with a Sentence "
+                    "Transformer, answers only from the Act with section and page citations and refuses other "
+                    "questions (refusal accuracy 1.0 and citation accuracy 0.867 on the 20-question evaluation). "
+                    "The stack runs with Docker Compose and on Minikube, deployed by a Jenkins pipeline that "
+                    "checks out from GitHub, builds, tests, pushes to a local registry, deploys and smoke-tests "
+                    "the model, and Prometheus and Grafana monitor model serving and application health.\n\n"
+                    "Lessons learned: on an 8 GB CPU-only laptop the main engineering problem is memory, not code. "
+                    "Quantisation (GGUF Q4_K_M), memory-mapped weights, small resource limits, startup probes and "
+                    "a staggered start were needed for the system to run at all. Several problems only appeared "
+                    "in the real deployment (Windows path separators inside the MLflow model, an incompatible "
+                    "SQLAlchemy release, concurrent requests on one llama.cpp context, liveness probes killing "
+                    "slow-starting pods), which shows why the pipeline ends with a real smoke test rather than "
+                    "only unit tests."
+                ),
             },
         ],
     },

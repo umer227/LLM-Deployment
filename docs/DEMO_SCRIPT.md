@@ -95,6 +95,8 @@ Open http://127.0.0.1:8095/job/p5-llm-deployment/ :
 kubectl -n p5-llm get deployments,pods,services
 kubectl -n p5-llm get configmap p5-config -o yaml
 minikube service p5-streamlit -n p5-llm -p p5 --url
+# if that hangs or the page keeps reconnecting, use the forwarder from the README (then http://127.0.0.1:18501):
+# docker run -d --rm --name p5-k8s-proxy --network p5 -p 127.0.0.1:18501:18501 -v "D:/Mlops project 5/docs/tools:/t:ro" python:3.12-slim python /t/tcp_proxy.py 18501 192.168.58.2 30851
 ```
 
 > "Each component has a Deployment and a Service; configuration is in a ConfigMap and the Grafana password

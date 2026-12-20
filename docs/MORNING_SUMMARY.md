@@ -16,7 +16,16 @@ Everything was done overnight on 20-12-2026 without questions; open decisions ar
 
 ## What was done and verified
 
-STATUS_TABLE
+| Task | Status | Evidence |
+|---|---|---|
+| 1 GitHub repo + folders | done, pushed | repo link above; Figures 1-4 |
+| 2 Streamlit + Sentence Transformer + ChromaDB + Qwen 1.5B | done, verified in the browser (answer with citations and a refusal) | Streamlit figures; 36 pytest tests pass |
+| 3 MLflow tracking / registry / serving | done: real CPU LoRA run (val loss 0.7125 → 0.5235, 13.4 min), 27-run retrieval sweep, answers eval through serving (refusal acc. 1.0, citation acc. 0.867, keyword acc. 0.80, mean 14.9 s); model `p5-qwen-realestate` v2 @production served | MLflow UI figures, serving API figure |
+| 4 Dockerfiles + docker-compose.yml | done, all 6 containers healthy | Compose figures |
+| 5 Jenkins (declarative, Checkout → Build → Tests → Push local registry → Deploy K8s → Smoke test) | done, **ran for real**: build #1 and #2 failed (deploy timeout / Docker Hub timeout, fixed), **build #3 SUCCESS** in all stages | stage view + console figures |
+| 6 K8s on Minikube p5 | done: Deployments + Services for Streamlit, MLflow, model serving, ChromaDB, Prometheus, Grafana; ConfigMaps + Secret; all 6 pods 1/1; Streamlit in the cluster answered in the browser | `kubectl get` + browser figures |
+| 7 Prometheus + Grafana | done (Compose and K8s manifests); dashboard provisioned from files, real data | Prometheus targets + Grafana figures |
+| Report | `docs/report/` PDF (30 pages, 29 figures) + DOCX | – |
 
 ## URLs, ports and logins (all bound to 127.0.0.1)
 
@@ -31,11 +40,21 @@ STATUS_TABLE
 | Jenkins | http://127.0.0.1:8095/job/p5-llm-deployment/ | – | **no login** (setup wizard disabled; local demo only) |
 
 On Windows with the Docker driver the node IP (192.168.58.2) is not reachable from the browser; use
-`minikube service ... --url` (keep that window open) or `kubectl port-forward`.
+`minikube service ... --url` (keep that window open), `kubectl port-forward`, or the `tcp_proxy.py` container
+from the README (most reliable on this laptop).
 
 ## State left running / stopped
 
-STATE_SECTION
+* **Docker Compose stack (`p5-llm`)**: stopped (`docker compose stop`), containers and volumes kept.
+  Start: `docker compose up -d` (model serving needs ~2 min to load the model).
+* **Minikube profile p5**: stopped (`minikube stop -p p5` with `. .\scripts\env.ps1`). Start:
+  `. .\scripts\env.ps1; minikube start -p p5`. All pods start together after a restart; if the laptop
+  struggles, run `kubectl -n p5-llm scale deployment/p5-model-serving --replicas=0` and scale it back to 1 once
+  the other pods are 1/1.
+* **Jenkins (`p5-jenkins`)**: stopped (`docker stop p5-jenkins`). Start: `docker start p5-jenkins`, then
+  http://127.0.0.1:8095 (after Minikube is running, because builds use the node's Docker daemon).
+* Nothing of the other projects was started or stopped by me.
+* Both the Compose stack and Minikube + Jenkins together do not fit in 8 GB with Oracle running: run one at a time.
 
 ## Created outside the project folder (all named p5 / p5-)
 
@@ -51,6 +70,7 @@ STATE_SECTION
 * Inside the project folder but not in git: `.venv\` (Python 3.10), `.cache\` (Qwen bf16 3.1 GB, Qwen GGUF 1.1 GB,
   MiniLM, pip/HF caches, llama.cpp source), `mlflow-data\` (MLflow SQLite DB + artifacts), `outputs\` (LoRA adapter).
 * Temporary helper files of the screenshot tool in `%TEMP%\capture_*` (small, safe to delete).
+* `p5-k8s-proxy` (throw-away forwarder container, created and removed again).
 
 ## Things touched that existed before
 
@@ -83,4 +103,15 @@ minikube service p5-streamlit -n p5-llm -p p5 --url
 
 ## Notes / left for you
 
-LEFT_FOR_ME
+* **Check the report** (`docs/report/MLOps_Project_5_LLM_Deployment.docx`) and add anything your instructor
+  expects (e.g. a signature); the date on the cover is 20-12-2026 as requested.
+* **Git history note**: an early commit (`33c6e67`) that briefly contained `mlflow-data/` (MLflow SQLite DB and
+  run artifacts, no secrets, no model weights) was pushed and then replaced by an amended commit with
+  `--force-with-lease`. It is no longer on any branch, but GitHub may keep unreachable commits for a while.
+* Docker Hub pulls from inside the Minikube node were slow/time-outs at night; if a fresh deploy waits for
+  an image pull, simply rerun the Jenkins job.
+* The browser shots of the cluster's Streamlit used `docs/tools/tcp_proxy.py` (container `p5-k8s-proxy`,
+  already removed) because `minikube service --url` hung on this machine; the command is in the README.
+* Optional: delete the Jenkins builds #1 and #2 if you do not want the failed runs shown (they are kept
+  because the report explains them).
+* The dev venv got `pymupdf` (only used to check the PDF pages).
