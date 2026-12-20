@@ -33,19 +33,23 @@ spec:
           resources:
             requests: {cpu: 200m, memory: 512Mi}
             limits: {cpu: "1", memory: 1Gi}
-          startupProbe:                     # slow starts on a busy 8 GB laptop: no liveness kill for up to 5 min
+          startupProbe:                     # slow starts on a busy 8 GB laptop: no liveness kill for up to 10 min
             httpGet: {path: /_stcore/health, port: http}
             periodSeconds: 10
             timeoutSeconds: 5
-            failureThreshold: 30
+            failureThreshold: 60
           readinessProbe:
             httpGet: {path: /_stcore/health, port: http}
             initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 3
           livenessProbe:
             httpGet: {path: /_stcore/health, port: http}
             initialDelaySeconds: 40
             periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
 ---
 # exposed to the browser: NodePort 30851 (minikube service p5-streamlit -n p5-llm --url -p p5)
 apiVersion: v1

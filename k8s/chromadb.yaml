@@ -32,19 +32,23 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 128Mi}
             limits: {cpu: 500m, memory: 512Mi}
-          startupProbe:                     # slow starts on a busy 8 GB laptop: no liveness kill for up to 5 min
+          startupProbe:                     # slow starts on a busy 8 GB laptop: no liveness kill for up to 10 min
             httpGet: {path: /api/v1/heartbeat, port: http}
             periodSeconds: 10
             timeoutSeconds: 5
-            failureThreshold: 30
+            failureThreshold: 60
           readinessProbe:
             httpGet: {path: /api/v1/heartbeat, port: http}
             initialDelaySeconds: 5
             periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 3
           livenessProbe:
             httpGet: {path: /api/v1/heartbeat, port: http}
             initialDelaySeconds: 20
             periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
       volumes:
         - name: data
           persistentVolumeClaim: {claimName: p5-chroma-data}

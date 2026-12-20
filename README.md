@@ -105,11 +105,22 @@ Run the job **p5-llm-deployment** (Build with Parameters). Stages: Checkout (Git
 (in the Minikube Docker daemon) → Tests (pytest) → Push to the local registry (`localhost:5000`, minikube
 registry addon) → Deploy to Kubernetes (`kubectl apply -k k8s`, new image tags, rollout) → Smoke test.
 
-Manual deploy without Jenkins: `kubectl apply -k k8s`, then
+Manual deploy without Jenkins (model serving starts at 0 replicas and is scaled up once ChromaDB,
+MLflow and Streamlit are ready, because starting everything at once overloads an 8 GB laptop):
 
 ```powershell
+kubectl apply -k k8s
+kubectl -n p5-llm rollout status deployment/p5-streamlit --timeout=900s
+kubectl -n p5-llm scale deployment/p5-model-serving --replicas=1
 kubectl -n p5-llm get pods,svc
 minikube service p5-streamlit -n p5-llm -p p5 --url       # Streamlit in the browser
+```
+
+If `minikube service` / `kubectl port-forward` drop the Streamlit websocket on a busy machine, forward the
+NodePort with a small container on the minikube network instead (see `docs/tools/tcp_proxy.py`):
+
+```powershell
+docker run -d --rm --name p5-k8s-proxy --network p5 -p 127.0.0.1:18501:18501 -v "D:/Mlops project 5/docs/tools:/t:ro" python:3.12-slim python /t/tcp_proxy.py 18501 192.168.58.2 30851
 ```
 
 ## Monitoring

@@ -41,6 +41,8 @@ spec:
             limits: {cpu: 500m, memory: 256Mi}
           readinessProbe:
             httpGet: {path: /-/ready, port: http}
+            timeoutSeconds: 10
+            failureThreshold: 3
       volumes:
         - name: config
           configMap: {name: p5-prometheus-config}
@@ -89,6 +91,8 @@ spec:
             limits: {cpu: "1", memory: 384Mi}
           readinessProbe:
             httpGet: {path: /api/health, port: http}
+            timeoutSeconds: 10
+            failureThreshold: 3
       volumes:
         - {name: datasources, configMap: {name: p5-grafana-datasources}}
         - {name: providers, configMap: {name: p5-grafana-providers}}

@@ -25,7 +25,7 @@ PORT = 9333
 
 class Tab:
     def __init__(self, ws_url):
-        self.ws = websocket.create_connection(ws_url, timeout=60)
+        self.ws = websocket.create_connection(ws_url, timeout=180)
         self.n = 0
 
     def call(self, method, **params):

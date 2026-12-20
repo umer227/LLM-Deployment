@@ -1,0 +1,4 @@
+. .\scripts\env.ps1
+kubectl -n p5-llm get deployments,pods,services -o wide 2>&1 | ForEach-Object { if ($_.Length -gt 148) { $_.Substring(0,148) } else { $_ } }
+kubectl -n p5-llm get configmaps,secrets
+kubectl -n p5-llm get deployment p5-streamlit -o jsonpath="{.spec.template.spec.containers[0].image}"; ""

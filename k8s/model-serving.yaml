@@ -8,7 +8,7 @@ metadata:
   namespace: p5-llm
   labels: {app: p5-model-serving, project: p5}
 spec:
-  replicas: 1
+  replicas: 0          # started by the Jenkins pipeline (kubectl scale) after the core services are ready: 8 GB laptop
   strategy: {type: Recreate}
   selector: {matchLabels: {app: p5-model-serving}}
   template:
@@ -35,10 +35,13 @@ spec:
           readinessProbe:
             httpGet: {path: /ping, port: http}
             periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 3
           livenessProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 30
             timeoutSeconds: 10
+            failureThreshold: 6
       volumes:
         - name: models
           hostPath: {path: /data/p5-models, type: Directory}
