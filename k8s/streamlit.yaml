@@ -30,6 +30,9 @@ spec:
             - {containerPort: 8501, name: http}
             - {containerPort: 8000, name: metrics}
           envFrom: [{configMapRef: {name: p5-config}}]
+          env:                              # 1 CPU limit: one torch thread keeps the web server (and its
+            - {name: OMP_NUM_THREADS, value: "1"}   # health endpoint) responsive while MiniLM loads/encodes
+            - {name: MKL_NUM_THREADS, value: "1"}
           resources:
             requests: {cpu: 200m, memory: 512Mi}
             limits: {cpu: "1", memory: 1Gi}
@@ -49,7 +52,7 @@ spec:
             initialDelaySeconds: 40
             periodSeconds: 30
             timeoutSeconds: 10
-            failureThreshold: 6
+            failureThreshold: 12            # 6 min: first-session model load on a starved laptop
 ---
 # exposed to the browser: NodePort 30851 (minikube service p5-streamlit -n p5-llm --url -p p5)
 apiVersion: v1

@@ -16,5 +16,5 @@ data:
   TOP_K: "3"
   MIN_SCORE: "0.30"
   MAX_NEW_TOKENS: "96"
-  MODEL_THREADS: "4"
+  MODEL_THREADS: "2"                 # node has 4 CPUs shared with other pods: 4 llama.cpp threads were throttled to a crawl
   MLFLOW_SCORING_SERVER_REQUEST_TIMEOUT: "180"
