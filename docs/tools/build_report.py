@@ -1,7 +1,7 @@
 """Build the assignment report (DOCX, then PDF through Microsoft Word).
 
 Usage:  .venv\\Scripts\\python.exe docs\\tools\\build_report.py
-Output: docs\\report\\MLOps_Project_3_K8s_Deployment.docx / .pdf
+Output: docs\\report\\MLOps_Project_5_LLM_Deployment.docx / .pdf
 """
 import sys
 from pathlib import Path
@@ -22,12 +22,9 @@ TRIMMED = OUT / "_img"
 sys.path.insert(0, str(DOCS))
 import report_content as C  # noqa: E402
 
-NAME = "MLOps_Project_3_K8s_Deployment"
+NAME = "MLOps_Project_5_LLM_Deployment"
 # browser screenshots are listed here; everything else is a PowerShell console window
-WEB_SHOTS = {"fig12_kfp_ui_home.png", "fig15_kfp_experiment.png", "fig16_kfp_run_graph.png", "fig17_kfp_artifacts.png",
-             "fig20_kfp_run_graph_register.png", "fig23_mlflow_experiment.png", "fig24_mlflow_registered_model.png",
-             "fig25_mlflow_model_version.png", "fig32_jenkins_stage_view.png", "fig33_jenkins_console.png",
-             "fig35_mlflow_versions_after_cicd.png"}
+WEB_SHOTS = {"arch_diagram.png"}            # plus every file named web_*.png
 
 
 def trim_console(src: Path) -> Path:
@@ -143,9 +140,14 @@ def build():
     p = doc.add_paragraph(C.WORKFLOW)
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.runs[0].bold = True
+    fig = 0
+    for f, cap in getattr(C, "INTRO_FIGURES", []):
+        fig += 1
+        figure(doc, fig, f, cap)
+    for para in getattr(C, "INTRO_EXTRA", []):
+        doc.add_paragraph(para).alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
     # ---- sections ------------------------------------------------------
-    fig = 0
     for s in C.SECTIONS:
         doc.add_heading(s["title"], level=1)
         for st in s["steps"]:

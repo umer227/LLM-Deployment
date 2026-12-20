@@ -33,6 +33,11 @@ spec:
           resources:
             requests: {cpu: 200m, memory: 512Mi}
             limits: {cpu: "1", memory: 1Gi}
+          startupProbe:                     # slow starts on a busy 8 GB laptop: no liveness kill for up to 5 min
+            httpGet: {path: /_stcore/health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
           readinessProbe:
             httpGet: {path: /_stcore/health, port: http}
             initialDelaySeconds: 10

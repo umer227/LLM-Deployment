@@ -49,6 +49,9 @@ pipeline {
                     docker build -f docker/Dockerfile.streamlit -t $REGISTRY/p5-streamlit:$TAG -t $REGISTRY/p5-streamlit:latest .
                     docker build -f docker/Dockerfile.mlflow    -t $REGISTRY/p5-mlflow:$TAG    -t $REGISTRY/p5-mlflow:latest .
                     docker build -f docker/Dockerfile.serving   -t $REGISTRY/p5-model-serving:$TAG -t $REGISTRY/p5-model-serving:latest .
+                    # third-party images used by the manifests: pull them into the node now (cached), so the
+                    # rollouts do not wait for slow Docker Hub pulls (build #1 timed out on chromadb)
+                    for img in chromadb/chroma:0.5.23 prom/prometheus:v2.55.1 grafana/grafana:11.3.1; do docker pull -q $img; done
                     docker images --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | grep "p5-" | grep ":$TAG "
                 '''
             }
@@ -80,9 +83,9 @@ pipeline {
                     kubectl apply -k k8s
                     kubectl -n $NS set image deployment/p5-streamlit streamlit=$REGISTRY/p5-streamlit:$TAG
                     kubectl -n $NS set image deployment/p5-mlflow mlflow=$REGISTRY/p5-mlflow:$TAG
-                    kubectl -n $NS rollout status deployment/p5-chromadb --timeout=300s
-                    kubectl -n $NS rollout status deployment/p5-mlflow --timeout=300s
-                    kubectl -n $NS rollout status deployment/p5-streamlit --timeout=600s
+                    kubectl -n $NS rollout status deployment/p5-chromadb --timeout=600s
+                    kubectl -n $NS rollout status deployment/p5-mlflow --timeout=600s
+                    kubectl -n $NS rollout status deployment/p5-streamlit --timeout=900s
                 '''
                 script {
                     if (params.DEPLOY_MODEL_SERVING) {
