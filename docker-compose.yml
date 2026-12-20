@@ -29,6 +29,12 @@ services:
     container_name: p5-mlflow
     volumes: ["./mlflow-data:/mlflow"]          # same folder as the host MLflow server used for training
     ports: ["127.0.0.1:5050:5000"]
+    healthcheck:                                  # cold start on the 8 GB laptop can exceed the image's 30 s
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 15s
+      timeout: 10s
+      start_period: 180s
+      retries: 5
     mem_limit: 768m
     cpus: 1.0
     restart: unless-stopped
