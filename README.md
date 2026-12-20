@@ -96,6 +96,8 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5001/invocations -ContentTy
 . .\scripts\env.ps1                                                   # own MINIKUBE_HOME + KUBECONFIG on D:
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\k8s-up.ps1    # cluster p5 + registry addon
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\k8s-seed.ps1  # model GGUF + MLflow data -> node
+kubectl create namespace p5-llm
+kubectl -n p5-llm create secret generic p5-secrets --from-literal=GRAFANA_ADMIN_PASSWORD=admin   # never committed
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\jenkins.ps1   # Jenkins on http://127.0.0.1:8095
 ```
 
@@ -116,6 +118,15 @@ Prometheus scrapes the model server (`p5_serving_requests_total`, `p5_serving_re
 `p5_serving_generated_tokens_total`, `p5_serving_model_loaded`, process memory), the Streamlit app
 (`p5_app_queries_total{outcome}`, answer latency, retrieval score, `p5_app_dependency_up`) and MLflow.
 Grafana loads the dashboard **"P5 · LLM RAG – Model Serving & App Health"** from `monitoring/grafana/`.
+
+## Results (measured on the 8 GB, CPU-only laptop)
+
+| What | Result |
+|---|---|
+| LoRA fine-tune (r=8, q/v proj, 24 steps, CPU) | validation loss 0.7125 → 0.5235, 13.4 min, 0.07 % trainable parameters |
+| Retrieval sweep (27 MLflow runs) | 600/900-char chunks: section hit rate 0.867, refusal accuracy 0.95 |
+| Answer quality through MLflow serving (20 questions) | refusal accuracy 1.0, citation accuracy 0.867, keyword accuracy 0.80, mean latency 14.9 s |
+| Serving | GGUF Q4_K_M + LoRA on llama.cpp: ~1.3 GB RAM, 5–10 tokens/s |
 
 ## Resource notes (8 GB laptop)
 

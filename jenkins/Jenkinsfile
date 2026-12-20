@@ -49,9 +49,11 @@ pipeline {
                     docker build -f docker/Dockerfile.streamlit -t $REGISTRY/p5-streamlit:$TAG -t $REGISTRY/p5-streamlit:latest .
                     docker build -f docker/Dockerfile.mlflow    -t $REGISTRY/p5-mlflow:$TAG    -t $REGISTRY/p5-mlflow:latest .
                     docker build -f docker/Dockerfile.serving   -t $REGISTRY/p5-model-serving:$TAG -t $REGISTRY/p5-model-serving:latest .
-                    # third-party images used by the manifests: pull them into the node now (cached), so the
-                    # rollouts do not wait for slow Docker Hub pulls (build #1 timed out on chromadb)
-                    for img in chromadb/chroma:0.5.23 prom/prometheus:v2.55.1 grafana/grafana:11.3.1; do docker pull -q $img; done
+                    # third-party images used by the manifests: pull them into the node once (build #1 timed out
+                    # waiting for a slow Docker Hub pull of chromadb); skip the registry call when already present
+                    for img in chromadb/chroma:0.5.23 prom/prometheus:v2.55.1 grafana/grafana:11.3.1; do
+                        docker image inspect $img > /dev/null 2>&1 && echo "present: $img" || docker pull -q $img
+                    done
                     docker images --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | grep "p5-" | grep ":$TAG "
                 '''
             }
